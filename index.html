@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eldarwesh Handmade | نظام إدارة الإنتاج</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #F5F2EB;
+      --surface: #FFFFFF;
+      --charcoal: #22201E;
+      --charcoal-soft: #3A3632;
+      --leather: #8B4A27;
+      --leather-dark: #6B361A;
+      --sand-border: #DDD6C9;
+      --text-main: #1E1C1A;
+      --text-muted: #6E675F;
+      --success: #256D45;
+      --danger: #B33A3A;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+    body { background: var(--bg-paper); color: var(--text-main); min-height: 100vh; }
+
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-box {
+      background: var(--surface); border: 1px solid var(--sand-border);
+      width: 100%; max-width: 400px; padding: 32px; border-radius: 6px;
+    }
+    .brand-tag {
+      background: var(--charcoal); color: #F5F2EB; padding: 14px 18px;
+      border-radius: 4px; margin-bottom: 24px; text-align: center;
+    }
+    .brand-tag h1 { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
+    .brand-tag p { font-size: 13px; color: #CFC7BA; }
+
+    header {
+      background: var(--charcoal); color: #fff; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; min-height: 68px; border-bottom: 3px solid var(--leather);
+    }
+    .logo-area { padding: 10px 0; }
+    .logo-area .title { font-size: 18px; font-weight: 800; color: #F5F2EB; }
+    .logo-area .sub { font-size: 12px; color: #B8AFA2; }
+
+    nav.tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .tab-btn {
+      background: transparent; color: #D6CFC4; border: none; padding: 10px 18px;
+      font-size: 15px; font-weight: 700; cursor: pointer; border-radius: 4px;
+      transition: 0.15s;
+    }
+    .tab-btn:hover { background: var(--charcoal-soft); color: #fff; }
+    .tab-btn.active { background: #F5F2EB; color: var(--charcoal); }
+    .logout-btn {
+      background: transparent; border: 1px solid #524C46; color: #CFC7BA;
+      padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px 20px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .production-layout {
+      display: grid; grid-template-columns: 1fr 370px; gap: 24px; align-items: start;
+    }
+    @media (max-width: 920px) {
+      .production-layout { grid-template-columns: 1fr; }
+    }
+
+    .products-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px;
+    }
+    .product-card {
+      background: var(--surface); border: 1.5px solid var(--sand-border);
+      border-radius: 6px; overflow: hidden; cursor: pointer; transition: 0.15s;
+    }
+    .product-card:hover { border-color: var(--leather); }
+    .product-card.selected {
+      border: 2.5px solid var(--leather); box-shadow: 0 4px 14px rgba(139, 74, 39, 0.18);
+    }
+    .product-card img {
+      width: 100%; height: 185px; object-fit: cover; background: #EAE4D9; display: block;
+    }
+    .product-card .info {
+      padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;
+      border-top: 1px solid var(--sand-border);
+    }
+    .product-card .name { font-size: 16px; font-weight: 800; }
+    .product-card .total-badge {
+      font-size: 13px; font-weight: 700; color: var(--leather); background: #F8EFEA;
+      padding: 2px 8px; border-radius: 4px;
+    }
+
+    .entry-panel {
+      background: var(--surface); border: 1.5px solid var(--charcoal);
+      border-radius: 6px; overflow: hidden; position: sticky; top: 20px;
+    }
+    .entry-header {
+      background: var(--leather); color: #fff; padding: 14px 18px;
+      font-size: 17px; font-weight: 800;
+    }
+    .entry-body { padding: 18px; }
+    .stages-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    .stage-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 14px; border: 1.5px solid var(--sand-border); border-radius: 5px;
+      cursor: pointer; background: #FAF8F5; font-weight: 700; font-size: 15px;
+    }
+    .stage-item:hover { border-color: var(--leather); }
+    .stage-item.active {
+      background: var(--charcoal); color: #fff; border-color: var(--charcoal);
+    }
+    .stage-item .price { font-weight: 800; }
+
+    label.field-label {
+      display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; color: var(--text-main);
+    }
+    select, input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 10px 12px; border: 1.5px solid var(--sand-border);
+      border-radius: 5px; font-size: 15px; background: #fff; color: var(--text-main);
+    }
+    select:focus, input:focus { outline: none; border-color: var(--leather); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 11px 18px; border-radius: 5px; font-size: 15px; font-weight: 700;
+      border: none; cursor: pointer; transition: 0.15s;
+    }
+    .btn-primary { background: var(--leather); color: #fff; width: 100%; margin-top: 16px; }
+    .btn-primary:hover { background: var(--leather-dark); }
+    .btn-dark { background: var(--charcoal); color: #fff; }
+    .btn-outline { background: #fff; border: 1.5px solid var(--sand-border); color: var(--text-main); }
+    .btn-danger { background: var(--danger); color: #fff; padding: 6px 10px; font-size: 13px; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+    .toast {
+      margin-top: 12px; padding: 10px 12px; border-radius: 4px; font-size: 14px;
+      font-weight: 700; display: none; text-align: center;
+    }
+    .toast.ok { display: block; background: #E6F4EC; color: var(--success); border: 1px solid #B7DFC8; }
+    .toast.err { display: block; background: #FBEAEA; color: var(--danger); border: 1px solid #EBC0C0; }
+    .toast.show { display: block !important; }
+
+    .floating-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1E3F2B;
+      color: #FFFFFF;
+      border: 1px solid #499167;
+      padding: 12px 22px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 800;
+      z-index: 999;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      display: none;
+      text-align: center;
+      max-width: 92vw;
+    }
+    .floating-toast.err {
+      background: #6E1E1E;
+      border-color: #D46A6A;
+    }
+
+    .filter-bar {
+      background: var(--surface); border: 1px solid var(--sand-border); padding: 16px;
+      border-radius: 6px; display: flex; flex-wrap: wrap; gap: 12px; align-items: end;
+      margin-bottom: 20px;
+    }
+    .filter-group { min-width: 160px; }
+    .summary-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--sand-border);
+      padding: 16px 20px; border-radius: 6px; border-right: 4px solid var(--leather);
+    }
+    .stat-box .lbl { font-size: 13px; color: var(--text-muted); font-weight: 700; }
+    .stat-box .val { font-size: 24px; font-weight: 800; color: var(--charcoal); margin-top: 4px; }
+
+    .card-box {
+      background: var(--surface); border: 1px solid var(--sand-border);
+      border-radius: 6px; overflow: hidden; margin-bottom: 20px;
+    }
+    .card-box-header {
+      background: #FAF8F5; padding: 14px 18px; border-bottom: 1px solid var(--sand-border);
+      font-weight: 800; font-size: 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 13px 16px; text-align: right; border-bottom: 1px solid var(--sand-border); font-size: 15px; }
+    th { background: #FAF8F5; font-weight: 800; color: var(--text-muted); font-size: 13px; }
+    tr:last-child td { border-bottom: none; }
+    .money { font-weight: 800; color: var(--leather); font-size: 16px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; width: 100%; max-width: 650px; max-height: 88vh;
+      border-radius: 6px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .modal-body { padding: 18px; overflow-y: auto; }
+
+    .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 850px) { .admin-grid { grid-template-columns: 1fr; } }
+    .stage-row-input { display: grid; grid-template-columns: 1fr 110px 42px; gap: 8px; margin-bottom: 8px; }
+
+    @media print {
+      header, .filter-bar, .no-print, .floating-toast { display: none !important; }
+      body { background: #fff; }
+      .card-box { border: 1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-box">
+      <div class="brand-tag">
+        <h1>Eldarwesh Handmade</h1>
+        <p>الدرويش للمصنوعات الجلدية اليدوية</p>
+      </div>
+      <div style="margin-bottom: 14px;">
+        <label class="field-label">البريد الإلكتروني</label>
+        <input type="email" id="loginEmail" placeholder="admin@eldarwesh.com" />
+      </div>
+      <div style="margin-bottom: 18px;">
+        <label class="field-label">كلمة المرور</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" />
+      </div>
+      <button type="button" class="btn btn-primary" onclick="handleLogin()">دخول النظام</button>
+      <div id="loginMsg" class="toast err"></div>
+    </div>
+  </div>
+
+  <div id="appScreen" style="display:none;">
+    <header>
+      <div class="logo-area">
+        <div class="title">Eldarwesh Production</div>
+        <div class="sub">نظام متابعة الإنتاج وحسابات العمال</div>
+      </div>
+      <nav class="tabs">
+        <button type="button" class="tab-btn active" onclick="switchTab('production', this)">المنتجات والإنتاج</button>
+        <button type="button" class="tab-btn" onclick="switchTab('payroll', this)">حسابات آخر الأسبوع</button>
+        <button type="button" class="tab-btn" onclick="switchTab('manage', this)">المنتجات والعمال</button>
+        <button type="button" class="logout-btn" onclick="handleLogout()">خروج</button>
+      </nav>
+    </header>
+
+    <div class="container">
+
+      <section id="tab-production" class="view active">
+        <div class="production-layout">
+          <div>
+            <div id="productsGrid" class="products-grid"></div>
+          </div>
+
+          <aside class="entry-panel">
+            <div class="entry-header" id="entryHeader">اختر منتجاً من القائمة</div>
+            <div class="entry-body" id="entryBody">
+              <p style="color: var(--text-muted); font-size: 14px;">
+                اضغط على صورة أي منتج لعرض مراحله وتسجيل شغل العمال.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="tab-payroll" class="view">
+        <div class="filter-bar">
+          <div class="filter-group">
+            <label class="field-label">من تاريخ</label>
+            <input type="date" id="dateFrom" />
+          </div>
+          <div class="filter-group">
+            <label class="field-label">إلى تاريخ</label>
+            <input type="date" id="dateTo" />
+          </div>
+          <button type="button" class="btn btn-dark" onclick="loadPayrollReport()">عرض الحسابات</button>
+          <button type="button" class="btn btn-outline" onclick="setCurrentWeekFilter()">الأسبوع الحالي</button>
+          <button type="button" class="btn btn-outline" onclick="window.print()">طباعة الكشف</button>
+        </div>
+
+        <div class="summary-strip">
+          <div class="stat-box">
+            <div class="lbl">إجمالي المستحقات في الفترة</div>
+            <div class="val" id="totalPayrollVal">0 ج</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">إجمالي المراحل المنفذة</div>
+            <div class="val" id="totalStagesVal">0 مرحلة</div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <div class="card-box-header">
+            <span>ملخص مستحقات العمال</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>اسم العامل</th>
+                <th>عدد المراحل المنفذة</th>
+                <th>إجمالي الفلوس المستحقة</th>
+                <th class="no-print">كشف التفاصيل</th>
+              </tr>
+            </thead>
+            <tbody id="payrollTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-manage" class="view">
+        <div class="admin-grid">
+          <div class="card-box">
+            <div class="card-box-header">إضافة / تعديل منتج ومراحله</div>
+            <div style="padding: 18px;">
+              <input type="hidden" id="editProductId" />
+              <div style="margin-bottom: 12px;">
+                <label class="field-label">اسم المنتج (مثال: توت باج)</label>
+                <input type="text" id="prodName" placeholder="اكتب اسم المنتج" />
+              </div>
+              <div style="margin-bottom: 14px;">
+                <label class="field-label">صورة المنتج الحقيقية</label>
+                <input type="file" id="prodImageFile" accept="image/*" />
+                <input type="hidden" id="prodExistingImage" />
+              </div>
+              <label class="field-label">مراحل المنتج وسعر كل مرحلة (جنيه)</label>
+              <div id="stagesBuilder"></div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="addStageRow()">+ إضافة مرحلة</button>
+
+              <div style="display: flex; gap: 8px; margin-top: 16px;">
+                <button type="button" class="btn btn-primary" style="margin-top:0;" onclick="saveProduct()">حفظ المنتج والمراحل</button>
+                <button type="button" class="btn btn-outline" onclick="resetProductForm()">جديد</button>
+              </div>
+              <div id="prodToast" class="toast"></div>
+
+              <hr style="margin: 20px 0; border: none; border-top: 1px solid var(--sand-border);" />
+              <div id="manageProductsList"></div>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="card-box-header">فريق العمل (العمال)</div>
+            <div style="padding: 18px;">
+              <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                <input type="text" id="newEmpName" placeholder="اسم العامل الجديد..." />
+                <button type="button" class="btn btn-dark" onclick="addEmployee()">إضافة</button>
+              </div>
+              <div id="employeesList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <div id="workerModal" class="modal-backdrop" onclick="if(event.target===this) closeWorkerModal()">
+    <div class="modal-card">
+      <div class="card-box-header">
+        <span id="modalWorkerTitle">كشف حساب العامل</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeWorkerModal()">إغلاق</button>
+      </div>
+      <div class="modal-body" id="modalWorkerBody"></div>
+    </div>
+  </div>
+
+  <div id="floatingToast" class="floating-toast"></div>
+
+  <script>
+    const PROJECT_URL = 'https://ujuwcqtujjvmcexalwly.supabase.co';
+    const PUB_KEY = 'sb_publishable_thk63nsg5v0NbIqZ988qqw_zZfI6Uzt';
+
+    let authSession = null;
+    try {
+      const saved = localStorage.getItem('eldarwesh_session');
+      if (saved) authSession = JSON.parse(saved);
+    } catch (_) {}
+
+    let productsData = [];
+    let employeesData = [];
+    let selectedProductId = null;
+    let selectedStageId = null;
+    let currentLogs = [];
+    let toastTimer = null;
+
+    function showNotify(text, isError = false) {
+      const box = document.getElementById('floatingToast');
+      if (!box) return;
+      box.textContent = text;
+      box.className = isError ? 'floating-toast err' : 'floating-toast';
+      box.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.style.display = 'none';
+      }, 3000);
+    }
+
+    function getAuthHeaders(extra = {}) {
+      const token = authSession?.access_token || PUB_KEY;
+      return {
+        'apikey': PUB_KEY,
+        'Authorization': `Bearer ${token}`,
+        ...extra
+      };
+    }
+
+    async function dbQuery(path, { method = 'GET', body = null, prefer = '' } = {}) {
+      const headers = getAuthHeaders({
+        'Content-Type': 'application/json',
+        ...(prefer ? { 'Prefer': prefer } : {})
+      });
+      const res = await fetch(`${PROJECT_URL}/rest/v1/${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+      if (!res.ok) {
+        const msg = (data && (data.message || data.error || data.msg)) || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    async function uploadProductImage(file) {
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      const fileName = `${Date.now()}.${ext}`;
+      const res = await fetch(`${PROJECT_URL}/storage/v1/object/product-images/${fileName}`, {
+        method: 'POST',
+        headers: getAuthHeaders({
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-upsert': 'true'
+        }),
+        body: file
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || `فشل رفع الصورة (${res.status})`);
+      }
+      return `${PROJECT_URL}/storage/v1/object/public/product-images/${fileName}`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resetProductForm();
+      if (authSession?.access_token) {
+        showApp();
+      }
+    });
+
+    async function handleLogin() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const msg = document.getElementById('loginMsg');
+      msg.className = 'toast err';
+      msg.style.display = 'none';
+
+      try {
+        const res = await fetch(`${PROJECT_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': PUB_KEY,
+            'Authorization': `Bearer ${PUB_KEY}`
+          },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.textContent = data.msg || data.error_description || 'بيانات الدخول غير صحيحة';
+          msg.style.display = 'block';
+          return;
+        }
+        authSession = data;
+        localStorage.setItem('eldarwesh_session', JSON.stringify(data));
+        showApp();
+      } catch (err) {
+        msg.textContent = 'تعذر الاتصال بقاعدة البيانات';
+        msg.style.display = 'block';
+      }
+    }
+
+    function handleLogout() {
+      localStorage.removeItem('eldarwesh_session');
+      authSession = null;
+      location.reload();
+    }
+
+    async function showApp() {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'block';
+      await Promise.all([loadProducts(), loadEmployees()]);
+      setCurrentWeekFilter();
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      if (tabName === 'payroll') loadPayrollReport();
+    }
+
+    async function loadProducts() {
+      try {
+        const data = await dbQuery(
+          'products?select=id,name,image_url,is_active,product_stages(id,stage_name,stage_price,sort_order)&is_active=eq.true&order=created_at.asc'
+        );
+        productsData = (data || []).map(p => ({
+          ...p,
+          product_stages: (p.product_stages || []).sort((a, b) => a.sort_order - b.sort_order)
+        }));
+        renderProductsGrid();
+        renderManageProductsList();
+        if (selectedProductId) selectProduct(selectedProductId);
+      } catch (e) {
+        console.error('loadProducts:', e.message);
+      }
+    }
+
+    async function loadEmployees() {
+      try {
+        const data = await dbQuery('employees?select=*&is_active=eq.true&order=created_at.asc');
+        employeesData = data || [];
+        renderEmployeesList();
+        if (selectedProductId) selectProduct(selectedProductId);
+      } catch (e) {
+        console.error('loadEmployees:', e.message);
+      }
+    }
+
+    function renderProductsGrid() {
+      const grid = document.getElementById('productsGrid');
+      if (!productsData.length) {
+        grid.innerHTML = '<p style="color:var(--text-muted)">لا توجد منتجات بعد. أضف منتجاتك من تبويب "المنتجات والعمال".</p>';
+        return;
+      }
+      grid.innerHTML = productsData.map(p => {
+        const total = p.product_stages.reduce((s, st) => s + Number(st.stage_price), 0);
+        const isSel = p.id === selectedProductId ? 'selected' : '';
+        const img = p.image_url || 'https://placehold.co/400x300/EAE4D9/3A3632?text=Eldarwesh';
+        return `
+          <div class="product-card ${isSel}" onclick="selectProduct('${p.id}')">
+            <img src="${img}" alt="${p.name}" />
+            <div class="info">
+              <span class="name">${p.name}</span>
+              <span class="total-badge">${total} ج</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectProduct(productId) {
+      selectedProductId = productId;
+      const prod = productsData.find(p => p.id === productId);
+      if (!prod) return;
+      renderProductsGrid();
+
+      if (!prod.product_stages.some(s => s.id === selectedStageId)) {
+        selectedStageId = prod.product_stages[0]?.id || null;
+      }
+
+      document.getElementById('entryHeader').textContent = `تسجيل إنتاج - ${prod.name}`;
+      const empOptions = employeesData.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+
+      document.getElementById('entryBody').innerHTML = `
+        <label class="field-label">1. اختر المرحلة المنفذة:</label>
+        <div class="stages-list">
+          ${prod.product_stages.map(st => `
+            <div class="stage-item ${st.id === selectedStageId ? 'active' : ''}" onclick="selectStage('${st.id}')">
+              <span>${st.stage_name}</span>
+              <span class="price">${st.stage_price} ج</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <label class="field-label">2. اختر اسم العامل:</label>
+        <select id="workerSelect">
+          ${empOptions || '<option value="">أضف العمال أولاً</option>'}
+        </select>
+
+        <div style="margin-top: 12px;">
+          <label class="field-label">3. ملاحظات / حالة القطعة (اختياري):</label>
+          <input type="text" id="prodNotes" placeholder="مثال: بوظ الجلد أثناء الخياطة..." />
+          <label style="display:flex; align-items:center; gap:6px; margin-top:8px; font-size:13px; color:var(--danger); font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="isDamagedCheck" />
+            القطعة باظت (زيرو عمولة)
+          </label>
+        </div>
+
+        <button type="button" class="btn btn-primary" onclick="logProduction()">حفظ التسجيل</button>
+        <div id="entryToast" class="toast"></div>
+      `;
+    }
+
+    function selectStage(stageId) {
+      selectedStageId = stageId;
+      selectProduct(selectedProductId);
+    }
+
+    async function logProduction() {
+      const prod = productsData.find(p => p.id === selectedProductId);
+      const stage = prod?.product_stages.find(s => s.id === selectedStageId);
+      const employeeId = document.getElementById('workerSelect')?.value;
+      const notesVal = document.getElementById('prodNotes')?.value.trim() || '';
+      const isDamaged = document.getElementById('isDamagedCheck')?.checked || false;
+      const toast = document.getElementById('entryToast');
+
+      if (toast) {
+        toast.className = 'toast';
+        toast.style.display = 'none';
+      }
+
+      if (!prod || !stage || !employeeId) {
+        const msg = 'تأكد من اختيار المرحلة واسم العامل';
+        if (toast) { toast.className = 'toast err show'; toast.textContent = msg; toast.style.display = 'block'; }
+        showNotify(msg, true);
+        return;
+      }
+
+      const finalAmount = isDamaged ? 0 : stage.stage_price;
+      const finalNotes = isDamaged && !notesVal ? 'تم إتلاف القطعة في هذه المرحلة' : notesVal;
+
+      try {
+        await dbQuery('production_logs', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: {
+            product_id: prod.id,
+            stage_id: stage.id,
+            employee_id: employeeId,
+            product_name_snapshot: prod.name,
+            stage_name_snapshot: stage.stage_name,
+            earned_amount: finalAmount,
+            notes: finalNotes || null
+          }
+        });
+
+        const empName = employeesData.find(e => e.id === employeeId)?.name || '';
+        const okMsg = `تم تسجيل (${stage.stage_name} - ${prod.name}) لـ ${empName} (${finalAmount} ج)`;
+        if (toast) {
+          toast.className = 'toast ok show';
+          toast.textContent = okMsg;
+          toast.style.display = 'block';
+        }
+        showNotify(okMsg, false);
+
+        if (document.getElementById('prodNotes')) document.getElementById('prodNotes').value = '';
+        if (document.getElementById('isDamagedCheck')) document.getElementById('isDamagedCheck').checked = false;
+      } catch (e) {
+        const errMsg = `فشل التسجيل: ${e.message}`;
+        if (toast) {
+          toast.className = 'toast err show';
+          toast.textContent = errMsg;
+          toast.style.display = 'block';
+        }
+        showNotify(errMsg, true);
+      }
+    }
+
+    function setCurrentWeekFilter() {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToSaturday = (day + 1) % 7;
+      const start = new Date(now);
+      start.setDate(now.getDate() - diffToSaturday);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+
+      document.getElementById('dateFrom').value = start.toISOString().split('T')[0];
+      document.getElementById('dateTo').value = end.toISOString().split('T')[0];
+      loadPayrollReport();
+    }
+
+    async function loadPayrollReport() {
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+      if (!from || !to) return;
+
+      try {
+        const data = await dbQuery(
+          `production_logs?select=id,employee_id,product_name_snapshot,stage_name_snapshot,earned_amount,notes,worked_at,employees(name)&worked_at=gte.${from}T00:00:00&worked_at=lte.${to}T23:59:59&order=worked_at.desc`
+        );
+        currentLogs = data || [];
+
+        const byEmp = {};
+        let grandTotal = 0;
+
+        currentLogs.forEach(log => {
+          const empId = log.employee_id;
+          const empName = log.employees?.name || 'عامل';
+          if (!byEmp[empId]) {
+            byEmp[empId] = { id: empId, name: empName, count: 0, total: 0, logs: [] };
+          }
+          byEmp[empId].count += 1;
+          byEmp[empId].total += Number(log.earned_amount);
+          byEmp[empId].logs.push(log);
+          grandTotal += Number(log.earned_amount);
+        });
+
+        document.getElementById('totalPayrollVal').textContent = `${grandTotal} ج`;
+        document.getElementById('totalStagesVal').textContent = `${currentLogs.length} مرحلة`;
+
+        const rows = Object.values(byEmp).sort((a, b) => b.total - a.total);
+        const tbody = document.getElementById('payrollTableBody');
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">لا يوجد إنتاج مسجل في هذه الفترة</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${r.name}</strong></td>
+            <td>${r.count} مرحلة</td>
+            <td class="money">${r.total} ج</td>
+            <td class="no-print">
+              <button type="button" class="btn btn-outline btn-sm" onclick="openWorkerDetails('${r.id}', '${r.name}')">عرض التفاصيل</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        console.error('loadPayrollReport:', e.message);
+      }
+    }
+
+    function openWorkerDetails(empId, empName) {
+      const logs = currentLogs.filter(l => l.employee_id === empId);
+      const grouped = {};
+      let total = 0;
+
+      logs.forEach(l => {
+        const key = `${l.product_name_snapshot} — ${l.stage_name_snapshot} (${l.earned_amount} ج)`;
+        if (!grouped[key]) grouped[key] = { label: key, count: 0, sum: 0 };
+        grouped[key].count += 1;
+        grouped[key].sum += Number(l.earned_amount);
+        total += Number(l.earned_amount);
+      });
+
+      document.getElementById('modalWorkerTitle').textContent = `كشف حساب: ${empName} (الإجمالي: ${total} ج)`;
+      document.getElementById('modalWorkerBody').innerHTML = `
+        <h4 style="margin-bottom:8px;">ملخص الشغل المجمّع:</h4>
+        <table style="margin-bottom:18px;">
+          <thead><tr><th>البند</th><th>العدد</th><th>المبلغ</th></tr></thead>
+          <tbody>
+            ${Object.values(grouped).map(g => `
+              <tr><td>${g.label}</td><td>${g.count}</td><td class="money">${g.sum} ج</td></tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <h4 style="margin-bottom:8px;">السجل بالتاريخ:</h4>
+        <table>
+          <thead><tr><th>التاريخ</th><th>المنتج والمرحلة</th><th>السعر</th></tr></thead>
+          <tbody>
+            ${logs.map(l => `
+              <tr>
+                <td>${new Date(l.worked_at).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td>
+                  ${l.product_name_snapshot} — ${l.stage_name_snapshot}
+                  ${l.notes ? `<div style="color:var(--danger); font-size:13px; font-weight:700; margin-top:3px;">⚠️ ${l.notes}</div>` : ''}
+                </td>
+                <td>${l.earned_amount} ج</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      document.getElementById('workerModal').classList.add('open');
+    }
+
+    function closeWorkerModal() {
+      document.getElementById('workerModal').classList.remove('open');
+    }
+
+    function addStageRow(name = '', price = '') {
+      const wrap = document.getElementById('stagesBuilder');
+      const div = document.createElement('div');
+      div.className = 'stage-row-input';
+      div.innerHTML = `
+        <input type="text" class="st-name" placeholder="اسم المرحلة (تفصيل...)" value="${name}" />
+        <input type="number" class="st-price" placeholder="السعر" value="${price}" />
+        <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()">×</button>
+      `;
+      wrap.appendChild(div);
+    }
+
+    function resetProductForm() {
+      document.getElementById('editProductId').value = '';
+      document.getElementById('prodName').value = '';
+      document.getElementById('prodImageFile').value = '';
+      document.getElementById('prodExistingImage').value = '';
+      document.getElementById('stagesBuilder').innerHTML = '';
+      addStageRow('تفصيل', 10);
+      addStageRow('تجميع', 15);
+      addStageRow('خياطة', 10);
+      addStageRow('تقفيل', 10);
+    }
+
+    async function saveProduct() {
+      const editId = document.getElementById('editProductId').value;
+      const name = document.getElementById('prodName').value.trim();
+      const file = document.getElementById('prodImageFile').files[0];
+      let imageUrl = document.getElementById('prodExistingImage').value;
+      const toast = document.getElementById('prodToast');
+      toast.className = 'toast';
+      toast.style.display = 'none';
+
+      const stageRows = [...document.querySelectorAll('#stagesBuilder .stage-row-input')].map((row, idx) => ({
+        stage_name: row.querySelector('.st-name').value.trim(),
+        stage_price: Number(row.querySelector('.st-price').value),
+        sort_order: idx + 1
+      })).filter(s => s.stage_name && !Number.isNaN(s.stage_price) && s.stage_price >= 0);
+
+      if (!name || !stageRows.length) {
+        toast.className = 'toast err show';
+        toast.textContent = 'اكتب اسم المنتج وأضف مرحلة واحدة على الأقل';
+        showNotify('اكتب اسم المنتج وأضف مرحلة واحدة على الأقل', true);
+        return;
+      }
+
+      try {
+        if (file) {
+          imageUrl = await uploadProductImage(file);
+        }
+
+        let productId = editId;
+        if (editId) {
+          await dbQuery(`products?id=eq.${editId}`, {
+            method: 'PATCH',
+            prefer: 'return=minimal',
+            body: { name, image_url: imageUrl }
+          });
+          await dbQuery(`product_stages?product_id=eq.${editId}`, { method: 'DELETE' });
+        } else {
+          const inserted = await dbQuery('products', {
+            method: 'POST',
+            prefer: 'return=representation',
+            body: { name, image_url: imageUrl }
+          });
+          productId = Array.isArray(inserted) ? inserted[0]?.id : inserted?.id;
+        }
+
+        if (!productId) throw new Error('لم يتم استرجاع رقم المنتج الجديد');
+
+        await dbQuery('product_stages', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: stageRows.map(s => ({ ...s, product_id: productId }))
+        });
+
+        toast.className = 'toast ok show';
+        toast.textContent = 'تم حفظ المنتج بنجاح';
+        showNotify('تم حفظ المنتج والمراحل بنجاح', false);
+        resetProductForm();
+        await loadProducts();
+      } catch (e) {
+        toast.className = 'toast err show';
+        toast.textContent = `فشل الحفظ: ${e.message}`;
+        showNotify(`فشل الحفظ: ${e.message}`, true);
+      }
+    }
+
+    function editProduct(id) {
+      const prod = productsData.find(p => p.id === id);
+      if (!prod) return;
+      document.getElementById('editProductId').value = prod.id;
+      document.getElementById('prodName').value = prod.name;
+      document.getElementById('prodExistingImage').value = prod.image_url || '';
+      document.getElementById('stagesBuilder').innerHTML = '';
+      prod.product_stages.forEach(s => addStageRow(s.stage_name, s.stage_price));
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('إخفاء هذا المنتج من القائمة؟')) return;
+      await dbQuery(`products?id=eq.${id}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: { is_active: false }
+      });
+      await loadProducts();
+      showNotify('تم إخفاء المنتج من القائمة', false);
+    }
+
+    function renderManageProductsList() {
+      const box = document.getElementById('manageProductsList');
+      box.innerHTML = productsData.map(p => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--sand-border);">
+          <span><strong>${p.name}</strong> (${p.product_stages.length} مراحل)</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="editProduct('${p.id}')">تعديل</button>
+            <button type="button" class="btn btn-danger" onclick="deleteProduct('${p.id}')">حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addEmployee() {
+      const input = document.getElementById('newEmpName');
+      const name = input.value.trim();
+      if (!name) return;
+      try {
+        await dbQuery('employees', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: { name }
+        });
+        input.value = '';
+        await loadEmployees();
+        showNotify(`تم إضافة العامل "${name}" بنجاح`, false);
+      } catch (e) {
+        alert(`فشل إضافة العامل: ${e.message}`);
+      }
+    }
+
+    async function removeEmployee(id) {
+      if (!confirm('إيقاف هذا العامل من القائمة؟')) return;
+      await dbQuery(`employees?id=eq.${id}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: { is_active: false }
+      });
+      await loadEmployees();
+      showNotify('تم إيقاف العامل من القائمة', false);
+    }
+
+    function renderEmployeesList() {
+      const list = document.getElementById('employeesList');
+      list.innerHTML = employeesData.map(e => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--sand-border);">
+          <span><strong>${e.name}</strong></span>
+          <button type="button" class="btn btn-danger" onclick="removeEmployee('${e.id}')">إيقاف</button>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
