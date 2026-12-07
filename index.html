@@ -214,6 +214,12 @@
     @media (max-width: 850px) { .admin-grid { grid-template-columns: 1fr; } }
     .stage-row-input { display: grid; grid-template-columns: 1fr 110px 42px; gap: 8px; margin-bottom: 8px; }
 
+    .manage-item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border: 1px solid var(--sand-border); border-radius: 5px;
+      margin-bottom: 8px; background: #FAF8F5;
+    }
+
     @media print {
       header, .filter-bar, .no-print, .floating-toast { display: none !important; }
       body { background: #fff; }
@@ -430,7 +436,9 @@
       try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
       if (!res.ok) {
         const msg = (data && (data.message || data.error || data.msg)) || `HTTP ${res.status}`;
-        throw new Error(msg);
+        const err = new Error(msg);
+        err.code = data?.code || String(res.status);
+        throw err;
       }
       return data;
     }
@@ -516,11 +524,13 @@
     async function loadProducts() {
       try {
         const data = await dbQuery(
-          'products?select=id,name,image_url,is_active,product_stages(id,stage_name,stage_price,sort_order)&is_active=eq.true&order=created_at.asc'
+          'products?select=id,name,image_url,is_active,product_stages(id,stage_name,stage_price,sort_order,is_active)&is_active=eq.true&order=created_at.asc'
         );
         productsData = (data || []).map(p => ({
           ...p,
-          product_stages: (p.product_stages || []).sort((a, b) => a.sort_order - b.sort_order)
+          product_stages: (p.product_stages || [])
+            .filter(st => st.is_active !== false)
+            .sort((a, b) => a.sort_order - b.sort_order)
         }));
         renderProductsGrid();
         renderManageProductsList();
@@ -786,10 +796,11 @@
       document.getElementById('workerModal').classList.remove('open');
     }
 
-    function addStageRow(name = '', price = '') {
+    function addStageRow(name = '', price = '', stageId = '') {
       const wrap = document.getElementById('stagesBuilder');
       const div = document.createElement('div');
       div.className = 'stage-row-input';
+      div.dataset.stageId = stageId || '';
       div.innerHTML = `
         <input type="text" class="st-name" placeholder="اسم المرحلة (تفصيل...)" value="${name}" />
         <input type="number" class="st-price" placeholder="السعر" value="${price}" />
@@ -804,104 +815,197 @@
       document.getElementById('prodImageFile').value = '';
       document.getElementById('prodExistingImage').value = '';
       document.getElementById('stagesBuilder').innerHTML = '';
-      addStageRow('تفصيل', 10);
-      addStageRow('تجميع', 15);
-      addStageRow('خياطة', 10);
-      addStageRow('تقفيل', 10);
+      addStageRow();
+    }
+
+    function startEditProduct(productId) {
+      const prod = productsData.find(p => p.id === productId);
+      if (!prod) return;
+      document.getElementById('editProductId').value = prod.id;
+      document.getElementById('prodName').value = prod.name;
+      document.getElementById('prodImageFile').value = '';
+      document.getElementById('prodExistingImage').value = prod.image_url || '';
+      document.getElementById('stagesBuilder').innerHTML = '';
+
+      if (prod.product_stages?.length) {
+        prod.product_stages.forEach(st => addStageRow(st.stage_name, st.stage_price, st.id));
+      } else {
+        addStageRow();
+      }
+      document.getElementById('prodName').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     async function saveProduct() {
-      const editId = document.getElementById('editProductId').value;
+      const editId = document.getElementById('editProductId').value.trim();
       const name = document.getElementById('prodName').value.trim();
-      const file = document.getElementById('prodImageFile').files[0];
-      let imageUrl = document.getElementById('prodExistingImage').value;
+      const fileInput = document.getElementById('prodImageFile');
+      const existingImage = document.getElementById('prodExistingImage').value.trim();
       const toast = document.getElementById('prodToast');
-      toast.className = 'toast';
-      toast.style.display = 'none';
 
-      const stageRows = [...document.querySelectorAll('#stagesBuilder .stage-row-input')].map((row, idx) => ({
-        stage_name: row.querySelector('.st-name').value.trim(),
-        stage_price: Number(row.querySelector('.st-price').value),
-        sort_order: idx + 1
-      })).filter(s => s.stage_name && !Number.isNaN(s.stage_price) && s.stage_price >= 0);
+      if (toast) {
+        toast.className = 'toast';
+        toast.style.display = 'none';
+      }
 
-      if (!name || !stageRows.length) {
-        toast.className = 'toast err show';
-        toast.textContent = 'اكتب اسم المنتج وأضف مرحلة واحدة على الأقل';
-        showNotify('اكتب اسم المنتج وأضف مرحلة واحدة على الأقل', true);
+      if (!name) {
+        showNotify('اكتب اسم المنتج أولاً', true);
+        return;
+      }
+
+      const stageRows = Array.from(document.querySelectorAll('#stagesBuilder .stage-row-input'));
+      const stagesInput = stageRows
+        .map((row, idx) => ({
+          id: row.dataset.stageId || null,
+          stage_name: row.querySelector('.st-name')?.value.trim() || '',
+          stage_price: Number(row.querySelector('.st-price')?.value || 0),
+          sort_order: idx + 1
+        }))
+        .filter(s => s.stage_name !== '');
+
+      if (!stagesInput.length) {
+        showNotify('أضف مرحلة واحدة على الأقل', true);
         return;
       }
 
       try {
-        if (file) {
-          imageUrl = await uploadProductImage(file);
+        let imageUrl = existingImage || null;
+        if (fileInput?.files && fileInput.files[0]) {
+          imageUrl = await uploadProductImage(fileInput.files[0]);
         }
 
         let productId = editId;
-        if (editId) {
-          await dbQuery(`products?id=eq.${editId}`, {
+
+        if (!productId) {
+          const created = await dbQuery('products', {
+            method: 'POST',
+            prefer: 'return=representation',
+            body: { name, image_url: imageUrl, is_active: true }
+          });
+          productId = Array.isArray(created) ? created[0].id : created.id;
+
+          await dbQuery('product_stages', {
+            method: 'POST',
+            prefer: 'return=minimal',
+            body: stagesInput.map(s => ({
+              product_id: productId,
+              stage_name: s.stage_name,
+              stage_price: s.stage_price,
+              sort_order: s.sort_order,
+              is_active: true
+            }))
+          });
+        } else {
+          await dbQuery(`products?id=eq.${productId}`, {
             method: 'PATCH',
             prefer: 'return=minimal',
             body: { name, image_url: imageUrl }
           });
-          await dbQuery(`product_stages?product_id=eq.${editId}`, { method: 'DELETE' });
-        } else {
-          const inserted = await dbQuery('products', {
-            method: 'POST',
-            prefer: 'return=representation',
-            body: { name, image_url: imageUrl }
-          });
-          productId = Array.isArray(inserted) ? inserted[0]?.id : inserted?.id;
+
+          const currentStages = await dbQuery(
+            `product_stages?select=id&product_id=eq.${productId}`
+          );
+          const existingIds = (currentStages || []).map(s => s.id);
+          const keptIds = stagesInput.filter(s => s.id).map(s => s.id);
+
+          for (const st of stagesInput) {
+            if (st.id) {
+              await dbQuery(`product_stages?id=eq.${st.id}`, {
+                method: 'PATCH',
+                prefer: 'return=minimal',
+                body: {
+                  stage_name: st.stage_name,
+                  stage_price: st.stage_price,
+                  sort_order: st.sort_order,
+                  is_active: true
+                }
+              });
+            } else {
+              await dbQuery('product_stages', {
+                method: 'POST',
+                prefer: 'return=minimal',
+                body: {
+                  product_id: productId,
+                  stage_name: st.stage_name,
+                  stage_price: st.stage_price,
+                  sort_order: st.sort_order,
+                  is_active: true
+                }
+              });
+            }
+          }
+
+          const removedIds = existingIds.filter(id => !keptIds.includes(id));
+          for (const remId of removedIds) {
+            try {
+              await dbQuery(`product_stages?id=eq.${remId}`, {
+                method: 'DELETE',
+                prefer: 'return=minimal'
+              });
+            } catch (_) {
+              await dbQuery(`product_stages?id=eq.${remId}`, {
+                method: 'PATCH',
+                prefer: 'return=minimal',
+                body: { is_active: false }
+              });
+            }
+          }
         }
 
-        if (!productId) throw new Error('لم يتم استرجاع رقم المنتج الجديد');
-
-        await dbQuery('product_stages', {
-          method: 'POST',
-          prefer: 'return=minimal',
-          body: stageRows.map(s => ({ ...s, product_id: productId }))
-        });
-
-        toast.className = 'toast ok show';
-        toast.textContent = 'تم حفظ المنتج بنجاح';
-        showNotify('تم حفظ المنتج والمراحل بنجاح', false);
-        resetProductForm();
         await loadProducts();
+        resetProductForm();
+        const okMsg = 'تم حفظ المنتج والمراحل بنجاح';
+        if (toast) {
+          toast.className = 'toast ok show';
+          toast.textContent = okMsg;
+          toast.style.display = 'block';
+        }
+        showNotify(okMsg, false);
       } catch (e) {
-        toast.className = 'toast err show';
-        toast.textContent = `فشل الحفظ: ${e.message}`;
-        showNotify(`فشل الحفظ: ${e.message}`, true);
+        const errMsg = `فشل الحفظ: ${e.message}`;
+        if (toast) {
+          toast.className = 'toast err show';
+          toast.textContent = errMsg;
+          toast.style.display = 'block';
+        }
+        showNotify(errMsg, true);
       }
     }
 
-    function editProduct(id) {
-      const prod = productsData.find(p => p.id === id);
-      if (!prod) return;
-      document.getElementById('editProductId').value = prod.id;
-      document.getElementById('prodName').value = prod.name;
-      document.getElementById('prodExistingImage').value = prod.image_url || '';
-      document.getElementById('stagesBuilder').innerHTML = '';
-      prod.product_stages.forEach(s => addStageRow(s.stage_name, s.stage_price));
-    }
-
-    async function deleteProduct(id) {
-      if (!confirm('إخفاء هذا المنتج من القائمة؟')) return;
-      await dbQuery(`products?id=eq.${id}`, {
-        method: 'PATCH',
-        prefer: 'return=minimal',
-        body: { is_active: false }
-      });
-      await loadProducts();
-      showNotify('تم إخفاء المنتج من القائمة', false);
+    async function deleteProduct(productId) {
+      if (!confirm('هل أنت متأكد من إخفاء/حذف هذا المنتج من القائمة؟')) return;
+      try {
+        await dbQuery(`products?id=eq.${productId}`, {
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { is_active: false }
+        });
+        if (selectedProductId === productId) {
+          selectedProductId = null;
+          selectedStageId = null;
+          document.getElementById('entryHeader').textContent = 'اختر منتجاً من القائمة';
+          document.getElementById('entryBody').innerHTML = '<p style="color: var(--text-muted); font-size: 14px;">اضغط على صورة أي منتج لعرض مراحله وتسجيل شغل العمال.</p>';
+        }
+        await loadProducts();
+        showNotify('تم تحديث حالة المنتج بنجاح', false);
+      } catch (e) {
+        showNotify(`تعذر تحديث المنتج: ${e.message}`, true);
+      }
     }
 
     function renderManageProductsList() {
       const box = document.getElementById('manageProductsList');
+      if (!productsData.length) {
+        box.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">لا توجد منتجات مضافة حالياً.</p>';
+        return;
+      }
       box.innerHTML = productsData.map(p => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--sand-border);">
-          <span><strong>${p.name}</strong> (${p.product_stages.length} مراحل)</span>
+        <div class="manage-item-row">
+          <div>
+            <strong>${p.name}</strong>
+            <div style="font-size:12px;color:var(--text-muted)">(${p.product_stages.length} مراحل)</div>
+          </div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="editProduct('${p.id}')">تعديل</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="startEditProduct('${p.id}')">تعديل</button>
             <button type="button" class="btn btn-danger" onclick="deleteProduct('${p.id}')">حذف</button>
           </div>
         </div>
@@ -916,33 +1020,41 @@
         await dbQuery('employees', {
           method: 'POST',
           prefer: 'return=minimal',
-          body: { name }
+          body: { name, is_active: true }
         });
         input.value = '';
         await loadEmployees();
-        showNotify(`تم إضافة العامل "${name}" بنجاح`, false);
+        showNotify('تم إضافة العامل بنجاح', false);
       } catch (e) {
-        alert(`فشل إضافة العامل: ${e.message}`);
+        showNotify(`فشل إضافة العامل: ${e.message}`, true);
       }
     }
 
-    async function removeEmployee(id) {
-      if (!confirm('إيقاف هذا العامل من القائمة؟')) return;
-      await dbQuery(`employees?id=eq.${id}`, {
-        method: 'PATCH',
-        prefer: 'return=minimal',
-        body: { is_active: false }
-      });
-      await loadEmployees();
-      showNotify('تم إيقاف العامل من القائمة', false);
+    async function deactivateEmployee(empId) {
+      if (!confirm('إيقاف هذا العامل من قائمة التسجيل؟')) return;
+      try {
+        await dbQuery(`employees?id=eq.${empId}`, {
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { is_active: false }
+        });
+        await loadEmployees();
+        showNotify('تم إيقاف العامل', false);
+      } catch (e) {
+        showNotify(`تعذر إيقاف العامل: ${e.message}`, true);
+      }
     }
 
     function renderEmployeesList() {
-      const list = document.getElementById('employeesList');
-      list.innerHTML = employeesData.map(e => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--sand-border);">
-          <span><strong>${e.name}</strong></span>
-          <button type="button" class="btn btn-danger" onclick="removeEmployee('${e.id}')">إيقاف</button>
+      const box = document.getElementById('employeesList');
+      if (!employeesData.length) {
+        box.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">لا يوجد عمال مضافون حالياً.</p>';
+        return;
+      }
+      box.innerHTML = employeesData.map(e => `
+        <div class="manage-item-row">
+          <strong>${e.name}</strong>
+          <button type="button" class="btn btn-danger" onclick="deactivateEmployee('${e.id}')">إيقاف</button>
         </div>
       `).join('');
     }
