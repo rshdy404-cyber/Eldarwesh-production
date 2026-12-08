@@ -111,8 +111,13 @@
       cursor: pointer; background: #FAF8F5; font-weight: 700; font-size: 15px;
     }
     .stage-item:hover { border-color: var(--leather); }
+    .stage-item.full-product-item {
+      border-style: dashed;
+      border-color: var(--leather);
+      background: #FDF7F2;
+    }
     .stage-item.active {
-      background: var(--charcoal); color: #fff; border-color: var(--charcoal);
+      background: var(--charcoal); color: #fff; border-color: var(--charcoal); border-style: solid;
     }
     .stage-item .price { font-weight: 800; }
 
@@ -384,6 +389,9 @@
   <div id="floatingToast" class="floating-toast"></div>
 
   <script>
+    const FULL_PRODUCT_STAGE_ID = '__FULL_PRODUCT__';
+    const FULL_PRODUCT_STAGE_NAME = 'المنتج كامل (كل المراحل)';
+
     const PROJECT_URL = 'https://ujuwcqtujjvmcexalwly.supabase.co';
     const PUB_KEY = 'sb_publishable_thk63nsg5v0NbIqZ988qqw_zZfI6Uzt';
 
@@ -651,16 +659,30 @@
       if (!prod) return;
       renderProductsGrid();
 
-      if (!prod.product_stages.some(s => s.id === selectedStageId)) {
-        selectedStageId = prod.product_stages[0]?.id || null;
+      const fullProductTotal = prod.product_stages.reduce((s, st) => s + Number(st.stage_price), 0);
+      const validStageIds = [
+        ...(prod.product_stages.length ? [FULL_PRODUCT_STAGE_ID] : []),
+        ...prod.product_stages.map(s => s.id)
+      ];
+
+      if (!validStageIds.includes(selectedStageId)) {
+        selectedStageId = prod.product_stages[0]?.id || (prod.product_stages.length ? FULL_PRODUCT_STAGE_ID : null);
       }
 
       document.getElementById('entryHeader').textContent = `تسجيل إنتاج - ${prod.name}`;
       const empOptions = employeesData.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
 
+      const fullProductRow = prod.product_stages.length ? `
+        <div class="stage-item full-product-item ${selectedStageId === FULL_PRODUCT_STAGE_ID ? 'active' : ''}" onclick="selectStage('${FULL_PRODUCT_STAGE_ID}')">
+          <span>${FULL_PRODUCT_STAGE_NAME}</span>
+          <span class="price">${fullProductTotal} ج</span>
+        </div>
+      ` : '';
+
       document.getElementById('entryBody').innerHTML = `
-        <label class="field-label">1. اختر المرحلة المنفذة:</label>
+        <label class="field-label">1. اختر المرحلة أو المنتج كامل:</label>
         <div class="stages-list">
+          ${fullProductRow}
           ${prod.product_stages.map(st => `
             <div class="stage-item ${st.id === selectedStageId ? 'active' : ''}" onclick="selectStage('${st.id}')">
               <span>${st.stage_name}</span>
@@ -695,7 +717,8 @@
 
     async function logProduction() {
       const prod = productsData.find(p => p.id === selectedProductId);
-      const stage = prod?.product_stages.find(s => s.id === selectedStageId);
+      const isFullProduct = selectedStageId === FULL_PRODUCT_STAGE_ID;
+      const stage = isFullProduct ? null : prod?.product_stages.find(s => s.id === selectedStageId);
       const employeeId = document.getElementById('workerSelect')?.value;
       const notesVal = document.getElementById('prodNotes')?.value.trim() || '';
       const isDamaged = document.getElementById('isDamagedCheck')?.checked || false;
@@ -706,15 +729,28 @@
         toast.style.display = 'none';
       }
 
-      if (!prod || !stage || !employeeId) {
-        const msg = 'تأكد من اختيار المرحلة واسم العامل';
+      if (!prod || (!stage && !isFullProduct) || !employeeId) {
+        const msg = 'تأكد من اختيار المرحلة أو المنتج كامل واسم العامل';
         if (toast) { toast.className = 'toast err show'; toast.textContent = msg; toast.style.display = 'block'; }
         showNotify(msg, true);
         return;
       }
 
-      const finalAmount = isDamaged ? 0 : Number(stage.stage_price);
-      const finalNotes = isDamaged && !notesVal ? 'تم إتلاف القطعة في هذه المرحلة' : notesVal;
+      const baseAmount = isFullProduct
+        ? prod.product_stages.reduce((sum, st) => sum + Number(st.stage_price), 0)
+        : Number(stage.stage_price);
+
+      const stageName = isFullProduct ? FULL_PRODUCT_STAGE_NAME : stage.stage_name;
+      const stageIdToSave = isFullProduct ? null : stage.id;
+      const finalAmount = isDamaged ? 0 : baseAmount;
+
+      const defaultFullNote = isFullProduct
+        ? `تنفيذ كامل للمنتج (${prod.product_stages.map(s => s.stage_name).join(' + ')})`
+        : '';
+
+      const finalNotes = notesVal
+        ? notesVal
+        : (isDamaged ? 'تم إتلاف القطعة في هذه المرحلة' : (defaultFullNote || null));
 
       try {
         await dbQuery('production_logs', {
@@ -722,17 +758,17 @@
           prefer: 'return=minimal',
           body: {
             product_id: prod.id,
-            stage_id: stage.id,
+            stage_id: stageIdToSave,
             employee_id: employeeId,
             product_name_snapshot: prod.name,
-            stage_name_snapshot: stage.stage_name,
+            stage_name_snapshot: stageName,
             earned_amount: finalAmount,
-            notes: finalNotes || null
+            notes: finalNotes
           }
         });
 
         const empName = employeesData.find(e => e.id === employeeId)?.name || '';
-        const okMsg = `تم تسجيل (${stage.stage_name} - ${prod.name}) لـ ${empName} (${finalAmount} ج)`;
+        const okMsg = `تم تسجيل (${stageName} - ${prod.name}) لـ ${empName} (${finalAmount} ج)`;
         if (toast) {
           toast.className = 'toast ok show';
           toast.textContent = okMsg;
